@@ -27,6 +27,8 @@ Also check [its tweet thread](https://twitter.com/ShunyuYao12/status/16593575474
 ## Setup
 1. Set up OpenAI API key and store in environment variable ``OPENAI_API_KEY`` (see [here](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety)). 
 
+1b. (Optional, for Gemini backends) Set ``GEMINI_API_KEY`` with a key that has access to the Gemini SDK. The repository now depends on ``google-generativeai`` so installing ``requirements.txt`` enables the Gemini client automatically.
+
 2. Install `tot` package in two ways:
 - Option 1: Install from PyPI
 ```bash
@@ -76,6 +78,37 @@ The very simple ``run.py`` implements the ToT + BFS algorithm, as well as the na
 - ``--n_generate_sample``: number of times to prompt for thought generation
 - ``--n_evaluate_sample``: number of times to prompt for state evaluation
 - ``--n_select_sample``: number of states to keep from each step (i.e. ``b`` in the paper's ToT + BFS algorithm)
+
+## Gemini Guardrail Evaluation Scenario
+
+The repository now includes a guardrail-focused task that exercises Tree-of-Thoughts with Google's Gemini SDK. Each sample couples:
+
+- **source_model_response**: the actual output produced by the model you are auditing.
+- **neo4j_source_data**: inline export of the subgraph (nodes, properties, relationships) that should ground the answer.
+- **chat_history** and **input_utterance**: the full conversation context.
+- **guardrails**: structured checklist describing the metrics that must be evaluated (safety, grounding, privacy, etc.).
+
+You can find two end-to-end examples in ``src/tot/data/guardrails/sample_guardrail_cases.jsonl``. Add your own cases by appending JSON lines with the same schema.
+
+To run Tree-of-Thoughts against the guardrail task with Gemini:
+
+```bash
+export GEMINI_API_KEY=your-key
+python run.py \
+  --task guardrails \
+  --backend gemini-1.5-pro \
+  --temperature 0.4 \
+  --method_generate sample \
+  --prompt_sample cot \
+  --method_evaluate value \
+  --n_generate_sample 2 \
+  --n_evaluate_sample 2 \
+  --n_select_sample 2 \
+  --task_start_index 0 \
+  --task_end_index 2
+```
+
+The guardrail prompts (``tot/prompts/guardrails.py``) force the model to first outline a plan and then emit machine-readable JSON under ``GuardrailAnalyses``. The accompanying task wrapper parses the JSON, checks that every guardrail is covered exactly once, and records coverage metrics in ``logs/guardrails``. This makes it straightforward to plug in your own guardrail catalog or Neo4j exports without changing the core ToT algorithm.
 
 
 
