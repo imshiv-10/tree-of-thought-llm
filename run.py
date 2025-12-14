@@ -2,11 +2,25 @@ import os
 import json
 import argparse
 
-from tot.tasks import get_task
-from tot.methods.bfs import solve, naive_solve
-from tot.models import gpt_usage
+def fibonacci(n_terms: int):
+    """Return the first n_terms Fibonacci numbers (starting with 0, 1)."""
+    if n_terms < 0:
+        raise ValueError("n_terms must be >= 0")
+    if n_terms == 0:
+        return []
+    if n_terms == 1:
+        return [0]
+    seq = [0, 1]
+    while len(seq) < n_terms:
+        seq.append(seq[-1] + seq[-2])
+    return seq
 
 def run(args):
+    # Lazy import so `--fibonacci` works without installing the package.
+    from tot.tasks import get_task
+    from tot.methods.bfs import solve, naive_solve
+    from tot.models import gpt_usage
+
     task = get_task(args.task)
     logs, cnt_avg, cnt_any = [], 0, 0
     if args.naive_run:
@@ -45,7 +59,8 @@ def parse_args():
     args.add_argument('--backend', type=str, choices=['gpt-4', 'gpt-3.5-turbo', 'gpt-4o'], default='gpt-4')
     args.add_argument('--temperature', type=float, default=0.7)
 
-    args.add_argument('--task', type=str, required=True, choices=['game24', 'text', 'crosswords'])
+    args.add_argument('--fibonacci', type=int, default=None, help='Print the first N Fibonacci numbers and exit.')
+    args.add_argument('--task', type=str, default=None, choices=['game24', 'text', 'crosswords'])
     args.add_argument('--task_start_index', type=int, default=900)
     args.add_argument('--task_end_index', type=int, default=1000)
 
@@ -66,4 +81,9 @@ def parse_args():
 if __name__ == '__main__':
     args = parse_args()
     print(args)
-    run(args)
+    if args.fibonacci is not None:
+        print(fibonacci(args.fibonacci))
+    else:
+        if args.task is None:
+            raise SystemExit("error: must provide --task (or use --fibonacci N)")
+        run(args)
